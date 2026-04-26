@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#3b9fd4"/>
+<meta name="description" content="CardioTrack - Cardiovascular monitoring app"/>
+<title>CardioTrack</title>
+<style>
+  :root {
+    --bg: #f0f8ff;
+    --card: #ffffff;
+    --blue: #3b9fd4;
+    --blue-light: #d6eef9;
+    --blue-mid: #b0d9f0;
+    --orange: #f47c20;
+    --black: #1a1a1a;
+    --gray: #6b7280;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --alert: #dc2626;
+    --radius: 12px;
+    --shadow: 0 2px 12px rgba(59,159,212,0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); font-family: 'Segoe UI', sans-serif; color: var(--black); min-height: 100vh; }
+
+  /* NAV */
+  nav { background: var(--blue); display: flex; justify-content: space-around; padding: 0; position: fixed; bottom: 0; left: 0; right: 0; z-index: 100; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+  nav button { background: none; border: none; color: white; padding: 10px 8px 8px; flex: 1; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; opacity: 0.75; transition: opacity 0.2s; }
+  nav button.active, nav button:hover { opacity: 1; }
+  nav button svg { width: 22px; height: 22px; }
+
+  /* PAGES */
+  .page { display: none; padding: 16px 16px 80px; max-width: 480px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* HEADER */
+  .app-header { background: var(--blue); color: white; padding: 16px; text-align: center; position: sticky; top: 0; z-index: 50; }
+  .app-header h1 { font-size: 20px; font-weight: 700; }
+  .app-header p { font-size: 11px; opacity: 0.85; }
+
+  /* CARDS */
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .card-title { font-size: 13px; color: var(--blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+
+  /* DASHBOARD STATS */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box { background: var(--blue-light); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat-box .val { font-size: 22px; font-weight: 800; color: var(--orange); }
+  .stat-box .lbl { font-size: 11px; color: var(--gray); margin-top: 2px; }
+  .stat-box.green .val { color: var(--green); }
+  .stat-box.full { grid-column: span 2; }
+
+  /* STATUS BADGE */
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .badge.optimal { background: #dcfce7; color: #15803d; }
+  .badge.acceptable { background: #fef9c3; color: #854d0e; }
+  .badge.vigilance { background: #fed7aa; color: #9a3412; }
+  .badge.alert { background: #fee2e2; color: #991b1b; }
+
+  /* LAST MEASURE */
+  .last-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--blue-light); }
+  .last-row:last-child { border-bottom: none; }
+  .last-row .k { font-size: 13px; color: var(--gray); }
+  .last-row .v { font-size: 15px; font-weight: 700; color: var(--orange); }
+
+  /* FORM */
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 13px; color: var(--black); font-weight: 600; margin-bottom: 5px; }
+  input[type=number], input[type=date], textarea, select {
+    width: 100%; padding: 10px 12px; border: 2px solid var(--blue-mid);
+    border-radius: 8px; font-size: 16px; color: var(--orange); background: white;
+    outline: none; transition: border 0.2s;
+  }
+  input[type=number]:focus, input[type=date]:focus, textarea:focus, select:focus { border-color: var(--blue); }
+  textarea { font-size: 13px; color: var(--black); resize: vertical; min-height: 60px; }
+  .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* INTERPRETATION BOX */
+  .interp { border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 13px; line-height: 1.5; }
+  .interp.optimal { background: #dcfce7; border-left: 4px solid var(--green); }
+  .interp.acceptable { background: #fef9c3; border-left: 4px solid var(--yellow); }
+  .interp.vigilance { background: #fed7aa; border-left: 4px solid #f97316; }
+  .interp.alert { background: #fee2e2; border-left: 4px solid var(--alert); }
+  .interp .icon { font-size: 20px; margin-bottom: 4px; }
+  .interp strong { display: block; font-size: 14px; margin-bottom: 4px; }
+
+  /* BUTTONS */
+  .btn { width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+  .btn-primary { background: var(--blue); color: white; }
+  .btn-secondary { background: var(--blue-light); color: var(--blue); margin-top: 8px; }
+  .btn:hover { opacity: 0.88; }
+  .btn-sm { padding: 7px 14px; font-size: 13px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+  .btn-danger { background: #fee2e2; color: var(--alert); }
+
+  /* HISTORY */
+  .hist-item { background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 10px; box-shadow: var(--shadow); border-left: 4px solid var(--blue-mid); }
+  .hist-item.optimal { border-left-color: var(--green); }
+  .hist-item.acceptable { border-left-color: var(--yellow); }
+  .hist-item.vigilance { border-left-color: #f97316; }
+  .hist-item.alert { border-left-color: var(--alert); }
+  .hist-date { font-size: 12px; color: var(--gray); margin-bottom: 5px; }
+  .hist-vals { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hist-val { font-size: 13px; }
+  .hist-val span { font-weight: 700; color: var(--orange); }
+  .hist-note { font-size: 12px; color: var(--gray); margin-top: 5px; font-style: italic; }
+  .hist-actions { display: flex; justify-content: flex-end; margin-top: 8px; gap: 6px; }
+
+  /* CHARTS */
+  canvas { width: 100% !important; border-radius: 8px; }
+  .chart-wrap { position: relative; height: 200px; margin-bottom: 8px; }
+  .chart-filter { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .chart-filter button { padding: 5px 12px; border-radius: 20px; border: 2px solid var(--blue-mid); background: white; color: var(--blue); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .chart-filter button.active { background: var(--blue); color: white; border-color: var(--blue); }
+
+  /* SETTINGS */
+  .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--blue-light); }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row .k { font-size: 14px; }
+  .io-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+  /* TOGGLE */
+  .toggle { position: relative; width: 44px; height: 24px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--blue-mid); border-radius: 24px; transition: 0.3s; }
+  .slider:before { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+  input:checked + .slider { background: var(--blue); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  /* BMI */
+  .bmi-bar { height: 14px; border-radius: 7px; background: linear-gradient(to right, #93c5fd, #22c55e, #eab308, #ef4444); margin: 8px 0; position: relative; }
+  .bmi-marker { position: absolute; top: -4px; width: 6px; height: 22px; background: var(--orange); border-radius: 3px; transform: translateX(-50%); transition: left 0.5s; }
+
+  /* TOAST */
+  .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: var(--blue); color: white; padding: 10px 22px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: var(--radius); padding: 20px; width: 90%; max-width: 380px; }
+  .modal h3 { color: var(--blue); margin-bottom: 12px; }
+
+  .section-title { font-size: 18px; font-weight: 800; color: var(--blue); margin-bottom: 14px; }
+  .empty { text-align: center; color: var(--gray); padding: 30px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>❤️ CardioTrack</h1>
+  <p id="header-sub">Cardiovascular Monitoring</p>
+</div>
+
+<!-- PAGES -->
+<div id="page-dashboard" class="page active">
+  <div class="section-title" id="t-dashboard">Dashboard</div>
+  <div id="dash-content"></div>
+</div>
+
+<div id="page-entry" class="page">
+  <div class="section-title" id="t-entry">New Entry</div>
+  <div class="card">
+    <div class="form-group">
+      <label id="l-date">Date</label>
+      <input type="date" id="entry-date"/>
+    </div>
+    <div class="input-row">
+      <div class="form-group">
+        <label id="l-sys">Systolic (mmHg)</label>
+        <input type="number" id="entry-sys" placeholder="115" min="60" max="220"/>
+      </div>
+      <div class="form-group">
+        <label id="l-dia">Diastolic (mmHg)</label>
+        <input type="number" id="entry-dia" placeholder="75" min="40" max="140"/>
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="form-group">
+        <label id="l-fc">Heart Rate (bpm)</label>
+        <input type="number" id="entry-fc" placeholder="58" min="30" max="200"/>
+      </div>
+      <div class="form-group">
+        <label id="l-wt">Weight (kg)</label>
+        <input type="number" id="entry-wt" placeholder="68.5" step="0.1" min="30" max="200"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label id="l-notes">Notes (optional)</label>
+      <textarea id="entry-notes" placeholder="Travel, stress, sleep quality..."></textarea>
+    </div>
+    <div id="entry-interp"></div>
+    <button class="btn btn-primary" id="btn-save" onclick="saveEntry()">💾 Save</button>
+  </div>
+</div>
+
+<div id="page-history" class="page">
+  <div class="section-title" id="t-history">History</div>
+  <div id="hist-list"></div>
+</div>
+
+<div id="page-charts" class="page">
+  <div class="section-title" id="t-charts">Charts</div>
+  <div class="chart-filter" id="chart-filter">
+    <button class="active" onclick="setChartRange(7,this)">7d</button>
+    <button onclick="setChartRange(30,this)">30d</button>
+    <button onclick="setChartRange(90,this)">3m</button>
+    <button onclick="setChartRange(0,this)" id="t-all">All</button>
+  </div>
+  <div class="card">
+    <div class="card-title" id="t-bp-chart">Blood Pressure</div>
+    <div class="chart-wrap"><canvas id="chart-bp"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title" id="t-fc-chart">Heart Rate</div>
+    <div class="chart-wrap"><canvas id="chart-fc"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title" id="t-wt-chart">Weight</div>
+    <div class="chart-wrap"><canvas id="chart-wt"></canvas></div>
+  </div>
+</div>
+
+<div id="page-settings" class="page">
+  <div class="section-title" id="t-settings">Settings</div>
+  <div class="card">
+    <div class="card-title" id="t-lang">Language</div>
+    <div class="settings-row">
+      <span class="k">🇬🇧 English / 🇫🇷 Français</span>
+      <label class="toggle">
+        <input type="checkbox" id="lang-toggle" onchange="toggleLang()"/>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title" id="t-profile">Profile</div>
+    <div class="form-group">
+      <label id="l-height">Height (cm)</label>
+      <input type="number" id="set-height" value="170" min="100" max="250" onchange="saveSettings()"/>
+    </div>
+    <div class="form-group">
+      <label id="l-treatment">Treatment</label>
+      <input type="text" id="set-treatment" value="Atenolol 50mg + Amlodipine 2.5mg + Xtor 20mg×2" onchange="saveSettings()" style="color:var(--black);font-size:13px;"/>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title" id="t-data">Data</div>
+    <div class="io-btns">
+      <button class="btn btn-secondary" onclick="exportData()" id="t-export">📤 Export JSON</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()" id="t-import">📥 Import JSON</button>
+    </div>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)"/>
+    <button class="btn btn-danger btn-sm" style="width:100%;margin-top:10px;" onclick="confirmClear()" id="t-clear">🗑️ Clear all data</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <button class="active" onclick="showPage('dashboard',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span id="nav-dash">Dashboard</span>
+  </button>
+  <button onclick="showPage('entry',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    <span id="nav-entry">Entry</span>
+  </button>
+  <button onclick="showPage('history',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
+    <span id="nav-history">History</span>
+  </button>
+  <button onclick="showPage('charts',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <span id="nav-charts">Charts</span>
+  </button>
+  <button onclick="showPage('settings',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span id="nav-settings">Settings</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal">
+    <h3 id="modal-title">Delete entry?</h3>
+    <p id="modal-body" style="font-size:13px;color:var(--gray);margin-bottom:16px;">This action cannot be undone.</p>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modal-delete')" id="modal-cancel">Cancel</button>
+      <button class="btn btn-danger" style="flex:1;background:#ef4444;color:white;" onclick="confirmDelete()" id="modal-confirm">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ===================== STATE =====================
+let data = JSON.parse(localStorage.getItem('cardiotrack_data') || '[]');
+let settings = JSON.parse(localStorage.getItem('cardiotrack_settings') || '{"height":170,"treatment":"Atenolol 50mg + Amlodipine 2.5mg + Xtor 20mg×2","lang":"en"}');
+let chartRange = 7;
+let charts = {};
+let deleteIndex = -1;
+let lang = settings.lang || 'en';
+
+// ===================== I18N =====================
+const T = {
+  en: {
+    dashboard:"Dashboard", entry:"New Entry", history:"History", charts:"Charts", settings:"Settings",
+    "nav-dash":"Dashboard","nav-entry":"Entry","nav-history":"History","nav-charts":"Charts","nav-settings":"Settings",
+    "header-sub":"Cardiovascular Monitoring",
+    "t-lang":"Language","t-profile":"Profile","t-data":"Data",
+    "l-date":"Date","l-sys":"Systolic (mmHg)","l-dia":"Diastolic (mmHg)","l-fc":"Heart Rate (bpm)","l-wt":"Weight (kg)","l-notes":"Notes (optional)",
+    "l-height":"Height (cm)","l-treatment":"Treatment",
+    "t-export":"📤 Export JSON","t-import":"📥 Import JSON","t-clear":"🗑️ Clear all data",
+    "t-bp-chart":"Blood Pressure","t-fc-chart":"Heart Rate","t-wt-chart":"Weight",
+    "t-all":"All",
+    "btn-save":"💾 Save",
+    "modal-title":"Delete entry?","modal-body":"This action cannot be undone.","modal-cancel":"Cancel","modal-confirm":"Delete",
+    lastEntry:"Last Entry", avgMonth:"Monthly Avg", avgWeek:"Weekly Avg", bmi:"BMI",
+    noData:"No data yet. Add your first entry!",
+    saved:"Entry saved ✓", deleted:"Entry deleted", imported:"Data imported ✓", cleared:"Data cleared",
+    sys:"Sys", dia:"Dia", fc:"HR", wt:"Wt",
+    optimal:"🟢 Optimal","acceptable":"🟡 Acceptable","vigilance":"🟠 Vigilance","alert":"🔴 Alert",
+    interp: {
+      sys_optimal:"Blood pressure is excellent. Keep up your routine.",
+      sys_acceptable:"Blood pressure is normal. Maintain hydration and walking.",
+      sys_vigilance:"Slightly elevated systolic. Check sleep and hydration.",
+      sys_alert:"High systolic pressure. Monitor closely and consult your doctor if persistent.",
+      dia_optimal:"Diastolic pressure is perfect.",
+      dia_acceptable:"Diastolic is slightly elevated. Rest and hydration recommended.",
+      dia_vigilance:"Diastolic is high. Check sleep quality and stress levels.",
+      dia_alert:"High diastolic. Consult your doctor soon.",
+      fc_optimal:"Heart rate is excellent. Atenolol working well.",
+      fc_acceptable:"Heart rate slightly elevated. Normal after activity or fatigue.",
+      fc_vigilance:"Elevated heart rate. Check for missed medication or poor sleep.",
+      fc_alert:"High heart rate. Verify medication intake. Consult doctor if persistent.",
+    }
+  },
+  fr: {
+    dashboard:"Tableau de bord", entry:"Saisie", history:"Historique", charts:"Graphes", settings:"Paramètres",
+    "nav-dash":"Accueil","nav-entry":"Saisie","nav-history":"Historique","nav-charts":"Graphes","nav-settings":"Réglages",
+    "header-sub":"Suivi cardiovasculaire",
+    "t-lang":"Langue","t-profile":"Profil","t-data":"Données",
+    "l-date":"Date","l-sys":"Systolique (mmHg)","l-dia":"Diastolique (mmHg)","l-fc":"Fréquence cardiaque (bpm)","l-wt":"Poids (kg)","l-notes":"Notes (optionnel)",
+    "l-height":"Taille (cm)","l-treatment":"Traitement",
+    "t-export":"📤 Exporter JSON","t-import":"📥 Importer JSON","t-clear":"🗑️ Effacer toutes les données",
+    "t-bp-chart":"Tension artérielle","t-fc-chart":"Fréquence cardiaque","t-wt-chart":"Poids",
+    "t-all":"Tout",
+    "btn-save":"💾 Enregistrer",
+    "modal-title":"Supprimer cette mesure ?","modal-body":"Cette action est irréversible.","modal-cancel":"Annuler","modal-confirm":"Supprimer",
+    lastEntry:"Dernière mesure", avgMonth:"Moy. mensuelle", avgWeek:"Moy. hebdo", bmi:"IMC",
+    noData:"Aucune donnée. Ajoutez votre première mesure !",
+    saved:"Mesure enregistrée ✓", deleted:"Mesure supprimée", imported:"Données importées ✓", cleared:"Données effacées",
+    sys:"Sys", dia:"Dia", fc:"FC", wt:"Pds",
+    optimal:"🟢 Optimal","acceptable":"🟡 Acceptable","vigilance":"🟠 Vigilance","alert":"🔴 Alerte",
+    interp: {
+      sys_optimal:"Tension artérielle excellente. Continuez votre routine.",
+      sys_acceptable:"Tension normale. Maintenez l'hydratation et la marche.",
+      sys_vigilance:"Systolique légèrement élevée. Vérifiez sommeil et hydratation.",
+      sys_alert:"Systolique élevée. Surveillez de près, consultez si persistant.",
+      dia_optimal:"Diastolique parfaite.",
+      dia_acceptable:"Diastolique légèrement élevée. Repos et hydratation recommandés.",
+      dia_vigilance:"Diastolique haute. Vérifiez sommeil et stress.",
+      dia_alert:"Diastolique élevée. Consultez votre médecin rapidement.",
+      fc_optimal:"Fréquence cardiaque excellente. Aténolol efficace.",
+      fc_acceptable:"FC légèrement élevée. Normal après activité ou fatigue.",
+      fc_vigilance:"FC élevée. Vérifiez la prise médicamenteuse et le sommeil.",
+      fc_alert:"FC haute. Vérifiez la prise d'aténolol. Consultez si persistant.",
+    }
+  }
+};
+
+function t(key) { return T[lang][key] || T.en[key] || key; }
+
+// ===================== NORMS =====================
+const NORMS = {
+  sys:  [{max:115,cat:'optimal'},{max:124,cat:'acceptable'},{max:134,cat:'vigilance'},{max:999,cat:'alert'}],
+  dia:  [{max:75,cat:'optimal'},{max:84,cat:'acceptable'},{max:89,cat:'vigilance'},{max:999,cat:'alert'}],
+  fc:   [{max:62,cat:'optimal'},{max:68,cat:'acceptable'},{max:74,cat:'vigilance'},{max:999,cat:'alert'}],
+};
+
+function getCat(type, val) {
+  if (!val && val !== 0) return null;
+  for (let n of NORMS[type]) if (val <= n.max) return n.cat;
+  return 'alert';
+}
+
+function overallCat(sys, dia, fc) {
+  const order = ['alert','vigilance','acceptable','optimal'];
+  const cats = [getCat('sys',sys), getCat('dia',dia), getCat('fc',fc)].filter(Boolean);
+  for (let o of order) if (cats.includes(o)) return o;
+  return 'optimal';
+}
+
+// ===================== LANG =====================
+function applyLang() {
+  const ids = ['header-sub','nav-dash','nav-entry','nav-history','nav-charts','nav-settings',
+    'l-date','l-sys','l-dia','l-fc','l-wt','l-notes','l-height','l-treatment',
+    't-export','t-import','t-clear','t-bp-chart','t-fc-chart','t-wt-chart','t-all','btn-save',
+    't-lang','t-profile','t-data','modal-title','modal-body','modal-cancel','modal-confirm',
+    't-dashboard','t-entry','t-history','t-charts','t-settings'];
+  ids.forEach(id => { const el = document.getElementById(id); if(el) el.textContent = t(id.replace('t-','')); });
+  document.getElementById('lang-toggle').checked = lang === 'fr';
+  renderDashboard();
+  renderHistory();
+  renderCharts();
+}
+
+function toggleLang() {
+  lang = document.getElementById('lang-toggle').checked ? 'fr' : 'en';
+  settings.lang = lang;
+  saveSettings();
+  applyLang();
+}
+
+// ===================== NAVIGATION =====================
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(id==='dashboard') renderDashboard();
+  if(id==='history') renderHistory();
+  if(id==='charts') { setTimeout(renderCharts, 100); }
+  if(id==='entry') { document.getElementById('entry-date').value = today(); updateInterp(); }
+}
+
+// ===================== UTILS =====================
+function today() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function fmtDate(d) {
+  if(!d) return '';
+  const dt = new Date(d+'T12:00:00');
+  return dt.toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
+
+function avg(arr) {
+  const v = arr.filter(x => x !== null && x !== undefined);
+  if(!v.length) return null;
+  return Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10;
+}
+
+function bmi(w, h) { return w && h ? Math.round(w/(h/100)**2*10)/10 : null; }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ===================== ENTRY =====================
+document.addEventListener('input', function(e) {
+  if(['entry-sys','entry-dia','entry-fc'].includes(e.target.id)) updateInterp();
+});
+
+function updateInterp() {
+  const sys = parseFloat(document.getElementById('entry-sys').value);
+  const dia = parseFloat(document.getElementById('entry-dia').value);
+  const fc  = parseFloat(document.getElementById('entry-fc').value);
+  const box = document.getElementById('entry-interp');
+  if(!sys && !dia && !fc) { box.innerHTML=''; return; }
+
+  const cat = overallCat(sys||null, dia||null, fc||null);
+  const i = T[lang].interp;
+  let msgs = [];
+  if(sys) msgs.push(i['sys_'+getCat('sys',sys)]);
+  if(dia) { const dc = getCat('dia',dia); if(dc!=='optimal') msgs.push(i['dia_'+dc]); }
+  if(fc)  { const fc2 = getCat('fc',fc); if(fc2!=='optimal') msgs.push(i['fc_'+fc2]); }
+  if(!msgs.length && sys) msgs.push(i.sys_optimal);
+
+  const icons = {optimal:'✅',acceptable:'⚠️',vigilance:'🟠',alert:'🚨'};
+  const labels = {optimal:t('optimal'),acceptable:t('acceptable'),vigilance:t('vigilance'),alert:t('alert')};
+  box.innerHTML = `<div class="interp ${cat}"><div class="icon">${icons[cat]}</div><strong>${labels[cat]}</strong>${msgs.join(' ')}</div>`;
+}
+
+function saveEntry() {
+  const date = document.getElementById('entry-date').value;
+  const sys  = parseFloat(document.getElementById('entry-sys').value) || null;
+  const dia  = parseFloat(document.getElementById('entry-dia').value) || null;
+  const fc   = parseFloat(document.getElementById('entry-fc').value) || null;
+  const wt   = parseFloat(document.getElementById('entry-wt').value) || null;
+  const notes= document.getElementById('entry-notes').value.trim();
+
+  if(!date || (!sys && !dia && !fc && !wt)) { showToast('⚠️ Please fill at least one value'); return; }
+
+  const entry = { date, systolique:sys, diastolique:dia, fc, poids:wt, notes };
+  data.push(entry);
+  data.sort((a,b) => a.date.localeCompare(b.date));
+  saveData();
+
+  document.getElementById('entry-sys').value='';
+  document.getElementById('entry-dia').value='';
+  document.getElementById('entry-fc').value='';
+  document.getElementById('entry-wt').value='';
+  document.getElementById('entry-notes').value='';
+  document.getElementById('entry-interp').innerHTML='';
+  showToast(t('saved'));
+}
+
+// ===================== DASHBOARD =====================
+function renderDashboard() {
+  const el = document.getElementById('dash-content');
+  if(!data.length) { el.innerHTML=`<div class="empty">${t('noData')}</div>`; return; }
+
+  const last = data[data.length-1];
+  const now = new Date();
+  const monthAgo = new Date(now); monthAgo.setDate(now.getDate()-30);
+  const weekAgo = new Date(now); weekAgo.setDate(now.getDate()-7);
+
+  const monthly = data.filter(d => new Date(d.date) >= monthAgo);
+  const weekly  = data.filter(d => new Date(d.date) >= weekAgo);
+
+  const cat = overallCat(last.systolique, last.diastolique, last.fc);
+  const icons = {optimal:'✅',acceptable:'⚠️',vigilance:'🟠',alert:'🚨'};
+  const labels = {optimal:t('optimal'),acceptable:t('acceptable'),vigilance:t('vigilance'),alert:t('alert')};
+
+  const h = settings.height || 170;
+  const bmiVal = last.poids ? bmi(last.poids, h) : null;
+  const bmiPct = bmiVal ? Math.min(Math.max((bmiVal-15)/25*100,0),100) : null;
+  const bmiCat = bmiVal ? (bmiVal<18.5?'vigilance':bmiVal<25?'optimal':bmiVal<30?'acceptable':'alert') : null;
+
+  el.innerHTML = `
+  <div class="card">
+    <div class="card-title">${t('lastEntry')} — ${fmtDate(last.date)}</div>
+    <div style="text-align:center;margin-bottom:10px;">
+      <span class="badge ${cat}">${icons[cat]} ${labels[cat]}</span>
+    </div>
+    ${last.systolique||last.diastolique ? `<div class="last-row"><span class="k">🩺 ${t('sys')}/${t('dia')}</span><span class="v">${last.systolique||'—'}/${last.diastolique||'—'} <small style="color:var(--gray)">mmHg</small></span></div>` : ''}
+    ${last.fc ? `<div class="last-row"><span class="k">💓 ${t('fc')}</span><span class="v">${last.fc} <small style="color:var(--gray)">bpm</small></span></div>` : ''}
+    ${last.poids ? `<div class="last-row"><span class="k">⚖️ ${t('wt')}</span><span class="v">${last.poids} <small style="color:var(--gray)">kg</small></span></div>` : ''}
+    ${bmiVal ? `<div class="last-row"><span class="k">📊 ${t('bmi')}</span><span class="v" style="color:${bmiCat==='optimal'?'var(--green)':bmiCat==='acceptable'?'var(--yellow)':'var(--alert)'}">${bmiVal}</span></div>` : ''}
+  </div>
+
+  ${bmiVal ? `
+  <div class="card">
+    <div class="card-title">BMI — ${bmiVal}</div>
+    <div class="bmi-bar"><div class="bmi-marker" style="left:${bmiPct}%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gray)">
+      <span>15</span><span>18.5</span><span>25</span><span>30</span><span>40</span>
+    </div>
+    <div style="text-align:center;margin-top:6px;font-size:13px;color:var(--gray)">
+      ${bmiVal<18.5?'Underweight':bmiVal<25?'✅ Normal weight':bmiVal<30?'⚠️ Overweight':'🔴 Obesity'}
+    </div>
+  </div>` : ''}
+
+  <div class="card">
+    <div class="card-title">${t('avgMonth')} (30d)</div>
+    <div class="stats-grid">
+      ${monthly.some(d=>d.systolique) ? `<div class="stat-box"><div class="val">${avg(monthly.map(d=>d.systolique))}</div><div class="lbl">Sys mmHg</div></div>` : ''}
+      ${monthly.some(d=>d.diastolique) ? `<div class="stat-box"><div class="val">${avg(monthly.map(d=>d.diastolique))}</div><div class="lbl">Dia mmHg</div></div>` : ''}
+      ${monthly.some(d=>d.fc) ? `<div class="stat-box"><div class="val">${avg(monthly.map(d=>d.fc))}</div><div class="lbl">HR bpm</div></div>` : ''}
+      ${monthly.some(d=>d.poids) ? `<div class="stat-box green"><div class="val">${avg(monthly.filter(d=>d.poids).map(d=>d.poids))}</div><div class="lbl">Wt kg</div></div>` : ''}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">${t('avgWeek')} (7d)</div>
+    <div class="stats-grid">
+      ${weekly.some(d=>d.systolique) ? `<div class="stat-box"><div class="val">${avg(weekly.map(d=>d.systolique))}</div><div class="lbl">Sys mmHg</div></div>` : ''}
+      ${weekly.some(d=>d.diastolique) ? `<div class="stat-box"><div class="val">${avg(weekly.map(d=>d.diastolique))}</div><div class="lbl">Dia mmHg</div></div>` : ''}
+      ${weekly.some(d=>d.fc) ? `<div class="stat-box"><div class="val">${avg(weekly.map(d=>d.fc))}</div><div class="lbl">HR bpm</div></div>` : ''}
+      ${weekly.some(d=>d.poids) ? `<div class="stat-box green"><div class="val">${avg(weekly.filter(d=>d.poids).map(d=>d.poids))}</div><div class="lbl">Wt kg</div></div>` : ''}
+    </div>
+  </div>`;
+}
+
+// ===================== HISTORY =====================
+function renderHistory() {
+  const el = document.getElementById('hist-list');
+  if(!data.length) { el.innerHTML=`<div class="empty">${t('noData')}</div>`; return; }
+  const sorted = [...data].reverse();
+  el.innerHTML = sorted.map((d,ri) => {
+    const i = data.length-1-ri;
+    const cat = overallCat(d.systolique, d.diastolique, d.fc);
+    return `<div class="hist-item ${cat}">
+      <div class="hist-date">📅 ${fmtDate(d.date)}</div>
+      <div class="hist-vals">
+        ${d.systolique||d.diastolique?`<div class="hist-val">🩺 <span>${d.systolique||'—'}/${d.diastolique||'—'}</span> mmHg</div>`:''}
+        ${d.fc?`<div class="hist-val">💓 <span>${d.fc}</span> bpm</div>`:''}
+        ${d.poids?`<div class="hist-val">⚖️ <span>${d.poids}</span> kg</div>`:''}
+      </div>
+      ${d.notes?`<div class="hist-note">💬 ${d.notes}</div>`:''}
+      <div class="hist-actions">
+        <button class="btn-sm btn-danger" onclick="askDelete(${i})">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function askDelete(i) {
+  deleteIndex = i;
+  document.getElementById('modal-delete').classList.add('open');
+}
+
+function confirmDelete() {
+  if(deleteIndex>=0) { data.splice(deleteIndex,1); saveData(); renderHistory(); showToast(t('deleted')); }
+  closeModal('modal-delete'); deleteIndex=-1;
+}
+
+function confirmClear() {
+  if(confirm(lang==='fr'?'Effacer toutes les données ?':'Clear all data?')) {
+    data=[]; saveData(); renderDashboard(); renderHistory(); showToast(t('cleared'));
+  }
+}
+
+// ===================== CHARTS =====================
+function setChartRange(r, btn) {
+  chartRange = r;
+  document.querySelectorAll('.chart-filter button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCharts();
+}
+
+function getFilteredData() {
+  if(!chartRange) return data;
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate()-chartRange);
+  return data.filter(d => new Date(d.date) >= cutoff);
+}
+
+function renderCharts() {
+  const fd = getFilteredData();
+  const labels = fd.map(d => {
+    const dt = new Date(d.date+'T12:00:00');
+    return dt.toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short'});
+  });
+
+  const cfg = (datasets, yMin, yMax) => ({
+    type:'line', data:{labels, datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11},boxWidth:12}}},
+      scales:{
+        x:{ticks:{font:{size:10},maxRotation:45}},
+        y:{min:yMin,max:yMax,ticks:{font:{size:10}}}
+      },
+      elements:{point:{radius:3},line:{tension:0.3}}
+    }
+  });
+
+  // BP Chart
+  const bpData = fd.filter(d=>d.systolique||d.diastolique);
+  const bpLabels = bpData.map(d=>{
+    const dt=new Date(d.date+'T12:00:00');
+    return dt.toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short'});
+  });
+  destroyChart('chart-bp');
+  charts['chart-bp'] = new Chart(document.getElementById('chart-bp'), {
+    type:'line',
+    data:{labels:bpLabels, datasets:[
+      {label:'Sys',data:bpData.map(d=>d.systolique),borderColor:'#f47c20',backgroundColor:'rgba(244,124,32,0.1)',fill:false},
+      {label:'Dia',data:bpData.map(d=>d.diastolique),borderColor:'#3b9fd4',backgroundColor:'rgba(59,159,212,0.1)',fill:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11},boxWidth:12}}},
+      scales:{x:{ticks:{font:{size:10},maxRotation:45}},y:{min:60,ticks:{font:{size:10}}}},
+      elements:{point:{radius:3},line:{tension:0.3}}}
+  });
+
+  // FC Chart
+  const fcData = fd.filter(d=>d.fc);
+  const fcLabels = fcData.map(d=>{
+    const dt=new Date(d.date+'T12:00:00');
+    return dt.toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short'});
+  });
+  destroyChart('chart-fc');
+  charts['chart-fc'] = new Chart(document.getElementById('chart-fc'), {
+    type:'line',
+    data:{labels:fcLabels, datasets:[
+      {label:lang==='fr'?'FC':'HR',data:fcData.map(d=>d.fc),borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,0.1)',fill:true}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11},boxWidth:12}}},
+      scales:{x:{ticks:{font:{size:10},maxRotation:45}},y:{min:40,ticks:{font:{size:10}}}},
+      elements:{point:{radius:3},line:{tension:0.3}}}
+  });
+
+  // Weight Chart
+  const wtData = fd.filter(d=>d.poids);
+  const wtLabels = wtData.map(d=>{
+    const dt=new Date(d.date+'T12:00:00');
+    return dt.toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'short'});
+  });
+  destroyChart('chart-wt');
+  charts['chart-wt'] = new Chart(document.getElementById('chart-wt'), {
+    type:'line',
+    data:{labels:wtLabels, datasets:[
+      {label:lang==='fr'?'Poids':'Weight',data:wtData.map(d=>d.poids),borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,0.1)',fill:true}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11},boxWidth:12}}},
+      scales:{x:{ticks:{font:{size:10},maxRotation:45}},y:{ticks:{font:{size:10}}}},
+      elements:{point:{radius:3},line:{tension:0.3}}}
+  });
+}
+
+function destroyChart(id) {
+  if(charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+// ===================== IMPORT / EXPORT =====================
+function exportData() {
+  const blob = new Blob([JSON.stringify({profil:{taille_cm:settings.height,traitement:settings.treatment,ville:"Antsirabe",pays:"Madagascar"},mesures:data},null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cardiotrack_${today()}.json`;
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const json = JSON.parse(ev.target.result);
+      const imported = json.mesures || json;
+      if(Array.isArray(imported)) {
+        data = [...data, ...imported];
+        data.sort((a,b)=>a.date.localeCompare(b.date));
+        // deduplicate by date
+        const seen = new Set();
+        data = data.filter(d=>{ if(seen.has(d.date)) return false; seen.add(d.date); return true; });
+        saveData();
+        renderDashboard();
+        renderHistory();
+        showToast(t('imported'));
+      }
+    } catch(err) { showToast('❌ Invalid JSON file'); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+// ===================== SETTINGS =====================
+function saveSettings() {
+  settings.height = parseInt(document.getElementById('set-height').value)||170;
+  settings.treatment = document.getElementById('set-treatment').value;
+  settings.lang = lang;
+  localStorage.setItem('cardiotrack_settings', JSON.stringify(settings));
+}
+
+function saveData() {
+  localStorage.setItem('cardiotrack_data', JSON.stringify(data));
+}
+
+// ===================== INIT =====================
+document.getElementById('set-height').value = settings.height || 170;
+document.getElementById('set-treatment').value = settings.treatment || '';
+document.getElementById('entry-date').value = today();
+applyLang();
+renderDashboard();
+
+// PWA manifest + SW
+const manifest = {name:"CardioTrack",short_name:"CardioTrack",start_url:".",display:"standalone",background_color:"#f0f8ff",theme_color:"#3b9fd4",icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❤️</text></svg>",sizes:"192x192",type:"image/svg+xml"}]};
+const mBlob = new Blob([JSON.stringify(manifest)],{type:'application/json'});
+const mUrl = URL.createObjectURL(mBlob);
+const mLink = document.createElement('link');
+mLink.rel='manifest'; mLink.href=mUrl;
+document.head.appendChild(mLink);
+
+if('serviceWorker' in navigator) {
+  const swCode = `self.addEventListener('install',e=>e.waitUntil(caches.open('cardiotrack-v1').then(c=>c.addAll(['./']).catch(()=>{}))));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`;
+  const swBlob = new Blob([swCode],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(()=>{});
+}
+</script>
+</body>
+</html>
